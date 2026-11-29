@@ -6,6 +6,7 @@ use App\Entity\Task;
 use App\Entity\User;
 use App\Form\TaskType;
 use App\Repository\TaskRepository;
+use App\Service\TaskManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -34,7 +35,7 @@ final class TaskController extends AbstractController
     }
 
     #[Route('/tasks/new', name: 'app_task_new')]
-    public function new(Request $request, EntityManagerInterface $entityManager): Response
+    public function new(Request $request, TaskManager $taskManager): Response
     {
         $user = $this->getUser();
 
@@ -43,14 +44,12 @@ final class TaskController extends AbstractController
         }
 
         $task = new Task();
-        $task->setOwner($user);
 
         $form = $this->createForm(TaskType::class, $task);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $entityManager->persist($task);
-            $entityManager->flush();
+            $taskManager->createTask($task, $user);
 
             $this->addFlash('success', 'La tâche a bien été créée.');
 
@@ -63,15 +62,21 @@ final class TaskController extends AbstractController
     }
 
     #[Route('/tasks/{id}', name: 'app_task_show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id, TaskRepository $taskRepository): Response
+    public function show(int $id, TaskRepository $taskRepository, TaskManager $taskManager): Response
     {
+        $user = $this->getUser();
+
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
         $task = $taskRepository->find($id);
 
         if (!$task) {
             throw $this->createNotFoundException('Tâche introuvable.');
         }
 
-        $this->denyAccessUnlessTaskOwner($task);
+        $taskManager->denyAccessUnlessOwner($task, $user);
 
         return $this->render('task/show.html.twig', [
             'task' => $task,
@@ -79,21 +84,27 @@ final class TaskController extends AbstractController
     }
 
     #[Route('/tasks/{id}/edit', name: 'app_task_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
-    public function edit(int $id, Request $request, TaskRepository $taskRepository, EntityManagerInterface $entityManager): Response
+    public function edit(int $id, Request $request, TaskRepository $taskRepository, TaskManager $taskManager): Response
     {
+        $user = $this->getUser();
+
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
         $task = $taskRepository->find($id);
 
         if (!$task) {
             throw $this->createNotFoundException('Tâche introuvable.');
         }
 
-        $this->denyAccessUnlessTaskOwner($task);
+        $taskManager->denyAccessUnlessOwner($task, $user);
 
         $form = $this->createForm(TaskType::class, $task);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $entityManager->flush();
+            $taskManager->updateTask();
 
             $this->addFlash('success', 'La tâche a bien été modifiée.');
 
@@ -107,22 +118,27 @@ final class TaskController extends AbstractController
     }
 
     #[Route('/tasks/{id}/toggle', name: 'app_task_toggle', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function toggle(int $id, Request $request, TaskRepository $taskRepository, EntityManagerInterface $entityManager): Response
+    public function toggle(int $id, Request $request, TaskRepository $taskRepository, TaskManager $taskManager): Response
     {
+        $user = $this->getUser();
+
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
         $task = $taskRepository->find($id);
 
         if (!$task) {
             throw $this->createNotFoundException('Tâche introuvable.');
         }
 
-        $this->denyAccessUnlessTaskOwner($task);
+        $taskManager->denyAccessUnlessOwner($task, $user);
 
         if (!$this->isCsrfTokenValid('toggle_task_'.$task->getId(), (string) $request->request->get('_token'))) {
             throw $this->createAccessDeniedException('Jeton CSRF invalide.');
         }
 
-        $task->setIsDone(!$task->isDone());
-        $entityManager->flush();
+        $taskManager->toggleTaskStatus($task);
 
         $this->addFlash('success', 'Le statut de la tâche a bien été mis à jour.');
 
@@ -130,34 +146,30 @@ final class TaskController extends AbstractController
     }
 
     #[Route('/tasks/{id}', name: 'app_task_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
-    public function delete(int $id, Request $request, TaskRepository $taskRepository, EntityManagerInterface $entityManager): Response
+    public function delete(int $id, Request $request, TaskRepository $taskRepository, TaskManager $taskManager): Response
     {
+        $user = $this->getUser();
+
+        if (!$user instanceof User) {
+            throw $this->createAccessDeniedException();
+        }
+
         $task = $taskRepository->find($id);
 
         if (!$task) {
             throw $this->createNotFoundException('Tâche introuvable.');
         }
 
-        $this->denyAccessUnlessTaskOwner($task);
+        $taskManager->denyAccessUnlessOwner($task, $user);
 
         if (!$this->isCsrfTokenValid('delete_task_'.$task->getId(), (string) $request->request->get('_token'))) {
             throw $this->createAccessDeniedException('Jeton CSRF invalide.');
         }
 
-        $entityManager->remove($task);
-        $entityManager->flush();
+        $taskManager->deleteTask($task);
 
         $this->addFlash('success', 'La tâche a bien été supprimée.');
 
         return $this->redirectToRoute('app_task_index');
-    }
-
-    private function denyAccessUnlessTaskOwner(Task $task): void
-    {
-        $user = $this->getUser();
-
-        if (!$user instanceof User || $task->getOwner()?->getId() !== $user->getId()) {
-            throw $this->createAccessDeniedException('Vous ne pouvez pas accéder à cette tâche.');
-        }
     }
 }
