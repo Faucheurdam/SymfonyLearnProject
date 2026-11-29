@@ -1,0 +1,21 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}À propos{% endblock %}
+
+{% block body %}
+<div>
+    <p>Bienvenue sur SymfonyLearnProject.</p>
+    <br>
+    <p>Cette application est un gestionnaire de tâches développé dans le cadre de mon apprentissage de Symfony.</p>
+
+    <h3>Technologies utilisées</h3>
+    <ul>
+        <li>PHP</li>
+        <li>Symfony</li>
+        <li>Doctrine</li>
+        <li>Twig</li>
+    </ul>
+
+    <a href="{{ path('app_task_index') }}">Retour à la liste des tâches</a>
+</div>
+{% endblock %}
