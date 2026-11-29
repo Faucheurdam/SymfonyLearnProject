@@ -3,12 +3,14 @@
 {% block title %}À propos{% endblock %}
 
 {% block body %}
-<div>
+    <h1>À propos</h1>
+
     <p>Bienvenue sur SymfonyLearnProject.</p>
-    <br>
+
     <p>Cette application est un gestionnaire de tâches développé dans le cadre de mon apprentissage de Symfony.</p>
 
-    <h3>Technologies utilisées</h3>
+    <h2>Technologies utilisées</h2>
+
     <ul>
         <li>PHP</li>
         <li>Symfony</li>
@@ -16,6 +18,7 @@
         <li>Twig</li>
     </ul>
 
-    <a href="{{ path('app_task_index') }}">Retour à la liste des tâches</a>
-</div>
+    <a href="{{ path('app_task_index') }}">
+        Retour à la liste des tâches
+    </a>
 {% endblock %}
