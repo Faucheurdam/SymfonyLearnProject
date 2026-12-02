@@ -3,6 +3,8 @@
 {% block title %}Liste des tâches{% endblock %}
 
 {% block body %}
+    <h1>Liste des tâches</h1>
+
     <form method="get" action="{{ path('app_task_index') }}" class="task-filter">
         <div class="filter-field filter-search">
             <label for="search">Recherche</label>
@@ -42,8 +44,6 @@
             </a>
         </div>
     </form>
-
-    <h1>Liste des tâches</h1>
 
     {% if tasks is empty %}
         <p>Aucune tâche pour le moment.</p>

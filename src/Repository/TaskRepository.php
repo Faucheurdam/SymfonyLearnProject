@@ -36,13 +36,11 @@ class TaskRepository extends ServiceEntityRepository
                 ->setParameter('isDone', $isDone);
         }
 
-        if ($search !== null) {
-            $search = trim($search ?? '');
+        $search = trim($search ?? '');
 
-            if ($search !== '') {
-                $queryBuilder->andWhere('t.title LIKE :search')
-                    ->setParameter('search', '%'.$search.'%');
-            }
+        if ($search !== '') {
+            $queryBuilder->andWhere('t.title LIKE :search')
+                ->setParameter('search', '%'.$search.'%');
         }
 
         return $queryBuilder
