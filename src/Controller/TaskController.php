@@ -7,7 +7,6 @@ use App\Entity\User;
 use App\Form\TaskType;
 use App\Repository\TaskRepository;
 use App\Service\TaskManager;
-use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,21 +15,28 @@ use Symfony\Component\Routing\Attribute\Route;
 final class TaskController extends AbstractController
 {
     #[Route('/tasks', name: 'app_task_index')]
-    public function index(TaskRepository $taskRepository): Response
+    public function index(Request $request, TaskRepository $taskRepository): Response
     {
         $user = $this->getUser();
+        $status = $request->query->get('status');
+        $search = $request->query->get('search');
 
         if (!$user instanceof User) {
             throw $this->createAccessDeniedException();
         }
 
-        $tasks = $taskRepository->findBy(
-            ['owner' => $user],
-            ['createdAt' => 'DESC']
-        );
+        if ($status === 'done') {
+            $isDone = true;
+        } elseif ($status === 'pending') {
+            $isDone = false;
+        }
+
+        $tasks = $taskRepository->findFilteredTasks($user, $isDone ?? null, $search);
 
         return $this->render('task/index.html.twig', [
             'tasks' => $tasks,
+            'isDone' => $isDone ?? null,
+            'search' => $search,
         ]);
     }
 

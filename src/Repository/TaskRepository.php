@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Entity\Task;
+use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -16,6 +17,31 @@ class TaskRepository extends ServiceEntityRepository
         parent::__construct($registry, Task::class);
     }
 
+    public function findFilteredTasks(
+        User $owner,
+        ?bool $isDone = null,
+        ?string $search = null
+    ): array
+    {
+        $queryBuilder = $this->createQueryBuilder('t')
+            ->andWhere('t.owner = :owner')
+            ->setParameter('owner', $owner)
+            ->orderBy('t.createdAt', 'DESC');
+
+        if ($isDone !== null) {
+            $queryBuilder->andWhere('t.isDone = :isDone')
+                ->setParameter('isDone', $isDone);
+        }
+
+        if ($search !== null) {
+            $queryBuilder->andWhere('t.title LIKE :search')
+                ->setParameter('search', '%'.$search.'%');
+        }
+
+        return $queryBuilder
+            ->getQuery()
+            ->getResult();
+    }
 //    /**
 //     * @return Task[] Returns an array of Task objects
 //     */
