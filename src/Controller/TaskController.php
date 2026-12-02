@@ -35,7 +35,7 @@ final class TaskController extends AbstractController
 
         return $this->render('task/index.html.twig', [
             'tasks' => $tasks,
-            'isDone' => $isDone ?? null,
+            'status' => $status,
             'search' => $search,
         ]);
     }

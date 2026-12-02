@@ -3,6 +3,46 @@
 {% block title %}Liste des tâches{% endblock %}
 
 {% block body %}
+    <form method="get" action="{{ path('app_task_index') }}" class="task-filter">
+        <div class="filter-field filter-search">
+            <label for="search">Recherche</label>
+
+            <input
+                type="text"
+                id="search"
+                name="search"
+                value="{{ search|default('') }}"
+                placeholder="Titre de la tâche..."
+            >
+        </div>
+
+        <div class="filter-field">
+            <label for="status">Statut</label>
+
+            <select id="status" name="status">
+                <option value="all" {{ status == 'all' ? 'selected' : '' }}>
+                    Toutes
+                </option>
+
+                <option value="pending" {{ status == 'pending' ? 'selected' : '' }}>
+                    En cours
+                </option>
+
+                <option value="done" {{ status == 'done' ? 'selected' : '' }}>
+                    Terminées
+                </option>
+            </select>
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit">Filtrer</button>
+
+            <a href="{{ path('app_task_index') }}" class="reset-button">
+                Réinitialiser
+            </a>
+        </div>
+    </form>
+
     <h1>Liste des tâches</h1>
 
     {% if tasks is empty %}

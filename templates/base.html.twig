@@ -152,6 +152,89 @@
                 .link-button:hover {
                     background: #4b5563;
                 }
+
+                /* Formulaire de filtrage */
+
+                .task-filter {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: flex-end;
+                    gap: 1rem;
+
+                    padding: 1rem;
+                    margin-bottom: 1.5rem;
+
+                    background: #f3f4f6;
+                    border: 1px solid #ddd;
+                    border-radius: 6px;
+                }
+
+                .task-filter .filter-search {
+                    flex: 1;
+                    min-width: 180px;
+                }
+
+                .task-filter .filter-field input,
+                .task-filter .filter-field select {
+                    width: 100%;
+                    height: 38px;
+                    padding: 0.6rem;
+
+                    border: 1px solid #ccc;
+                    border-radius: 6px;
+                    box-sizing: border-box;
+
+                    margin: 0;
+                    background: white;
+                    font: inherit;
+                }
+
+                .task-filter .filter-actions {
+                    display: flex;
+                    align-items: center;
+                    gap: 0.5rem;
+                }
+
+                .task-filter button,
+                .task-filter .reset-button {
+                    display: inline-flex;
+                    align-items: center;
+                    justify-content: center;
+
+                    height: 38px;
+                    padding: 0 1rem;
+                    box-sizing: border-box;
+
+                    font: inherit;
+                    border-radius: 6px;
+                }
+
+                .task-filter .reset-button {
+                    background: #6b7280;
+                    color: white;
+                    text-decoration: none;
+                }
+
+                .task-filter .reset-button:hover {
+                    background: #4b5563;
+                }
+
+                /* Adaptation aux petits écrans */
+
+                @media (max-width: 600px) {
+                    .task-filter {
+                        flex-direction: column;
+                        align-items: stretch;
+                    }
+
+                    .task-filter .filter-search {
+                        min-width: 0;
+                    }
+
+                    .task-filter .filter-actions > * {
+                        flex: 1;
+                    }
+                }
             </style>
         {% endblock %}
     </head>
