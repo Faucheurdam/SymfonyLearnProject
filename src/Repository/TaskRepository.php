@@ -17,6 +17,9 @@ class TaskRepository extends ServiceEntityRepository
         parent::__construct($registry, Task::class);
     }
 
+    /**
+     * @return Task[]
+     */
     public function findFilteredTasks(
         User $owner,
         ?bool $isDone = null,
@@ -34,8 +37,12 @@ class TaskRepository extends ServiceEntityRepository
         }
 
         if ($search !== null) {
-            $queryBuilder->andWhere('t.title LIKE :search')
-                ->setParameter('search', '%'.$search.'%');
+            $search = trim($search ?? '');
+
+            if ($search !== '') {
+                $queryBuilder->andWhere('t.title LIKE :search')
+                    ->setParameter('search', '%'.$search.'%');
+            }
         }
 
         return $queryBuilder

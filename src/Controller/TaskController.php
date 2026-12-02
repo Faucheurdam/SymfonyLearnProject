@@ -14,24 +14,25 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class TaskController extends AbstractController
 {
-    #[Route('/tasks', name: 'app_task_index')]
+    #[Route('/tasks', name: 'app_task_index', methods: ['GET'])]
     public function index(Request $request, TaskRepository $taskRepository): Response
     {
         $user = $this->getUser();
-        $status = $request->query->get('status');
-        $search = $request->query->get('search');
 
         if (!$user instanceof User) {
             throw $this->createAccessDeniedException();
         }
 
-        if ($status === 'done') {
-            $isDone = true;
-        } elseif ($status === 'pending') {
-            $isDone = false;
-        }
+        $status = $request->query->get('status');
+        $search = $request->query->get('search');
 
-        $tasks = $taskRepository->findFilteredTasks($user, $isDone ?? null, $search);
+        $isDone = match ($status) {
+            'done' => true,
+            'pending' => false,
+            default => null,
+        };
+
+        $tasks = $taskRepository->findFilteredTasks($user, $isDone, $search);
 
         return $this->render('task/index.html.twig', [
             'tasks' => $tasks,
