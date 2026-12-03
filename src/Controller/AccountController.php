@@ -13,14 +13,6 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class AccountController extends AbstractController
 {
-    #[Route('/account', name: 'app_account')]
-    public function index(): Response
-    {
-        return $this->render('account/index.html.twig', [
-            'controller_name' => 'AccountController',
-        ]);
-    }
-
     #[Route('/account/password', name: 'app_account_password', methods: ['GET', 'POST'])]
     public function changePassword(
         Request $request,

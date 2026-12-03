@@ -20,12 +20,12 @@ class ChangePasswordFormType extends AbstractType
                 'label' => 'Mot de passe actuel',
                 'mapped' => false,
                 'constraints' => [
-                    new Assert\NotBlank([
-                        'message' => 'Veuillez saisir votre mot de passe actuel.',
-                    ]),
-                    new SecurityAssert\UserPassword([
-                        'message' => 'Votre mot de passe actuel est incorrect.',
-                    ]),
+                    new Assert\NotBlank(
+                        message: 'Veuillez saisir votre mot de passe actuel.'
+                    ),
+                    new SecurityAssert\UserPassword(
+                        message: 'Votre mot de passe actuel est incorrect.',
+                    ),
                 ],
             ])
             ->add('newPassword', RepeatedType::class, [
@@ -39,9 +39,9 @@ class ChangePasswordFormType extends AbstractType
                     'label' => 'Confirmer le mot de passe',
                 ],
                 'constraints' => [
-                    new Assert\NotBlank([
-                        'message' => 'Veuillez saisir votre nouveau mot de passe.',
-                    ]),
+                    new Assert\NotBlank(
+                        message: 'Veuillez saisir votre nouveau mot de passe.'
+                    ),
                     new Assert\Length([
                         'min' => 12,
                         'max' => 4096,
