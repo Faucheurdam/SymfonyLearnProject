@@ -13,7 +13,7 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class AccountController extends AbstractController
 {
-    #[Route('/account', name: 'app_account', methods: ['GET', 'POST'])]
+    #[Route('/account', name: 'app_account')]
     public function index(): Response
     {
         return $this->render('account/index.html.twig', [
@@ -21,7 +21,7 @@ final class AccountController extends AbstractController
         ]);
     }
 
-    #[Route('/account/password', name: 'app_account_password')]
+    #[Route('/account/password', name: 'app_account_password', methods: ['GET', 'POST'])]
     public function changePassword(
         Request $request,
         UserPasswordHasherInterface $userPasswordHasher,
@@ -38,12 +38,7 @@ final class AccountController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            $currentPassword = $userPasswordHasher->hashPassword($user, $form->get('currentPassword')->getData());
-            if (!$this->isCsrfTokenValid('change_password_'.$user->getId(), (string) $request->request->get('_token'))) {
-                throw $this->createAccessDeniedException('Jeton CSRF invalide.');
-            }
-
-            $newPassword = $userPasswordHasher->hashPassword($user, $form->get('newPassword')->getData());
+            $newPassword = $form->get('newPassword')->getData();
 
             $user->setPassword(
                 $userPasswordHasher->hashPassword($user, $newPassword)

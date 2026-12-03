@@ -20,12 +20,12 @@ class ChangePasswordFormType extends AbstractType
                 'label' => 'Mot de passe actuel',
                 'mapped' => false,
                 'constraints' => [
-                    new Assert\NotBlank(
-                        message: 'Veuillez saisir votre mot de passe actuel.'
-                    ),
-                    new SecurityAssert\UserPassword(
-                        message: 'Votre mot de passe actuel est incorrect.'
-                    ),
+                    new Assert\NotBlank([
+                        'message' => 'Veuillez saisir votre mot de passe actuel.',
+                    ]),
+                    new SecurityAssert\UserPassword([
+                        'message' => 'Votre mot de passe actuel est incorrect.',
+                    ]),
                 ],
             ])
             ->add('newPassword', RepeatedType::class, [
@@ -57,6 +57,8 @@ class ChangePasswordFormType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => User::class,
+            'csrf_protection' => true,
+            'csrf_token_id' => 'change_password',
         ]);
     }
 }
