@@ -34,7 +34,7 @@ class RegistrationFormType extends AbstractType
                         'message' => 'Le mot de passe est obligatoire.',
                     ]),
                     new Assert\Length([
-                        'min' => 8,
+                        'min' => 12,
                         'minMessage' => 'Le mot de passe doit contenir au moins {{ limit }} caractères.',
                         'max' => 4096,
                     ]),

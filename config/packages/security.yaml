@@ -28,3 +28,4 @@ security:
         - { path: ^/login, roles: PUBLIC_ACCESS }
         - { path: ^/register, roles: PUBLIC_ACCESS }
         - { path: ^/tasks, roles: ROLE_USER }
+        - { path: ^/account, roles: ROLE_USER }
