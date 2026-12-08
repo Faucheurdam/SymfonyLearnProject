@@ -16,9 +16,7 @@ class UserManager
 
     public function registerUser(User $user, string $plainPassword): void
     {
-        $user->setPassword(
-            $this->hashPassword($user, $plainPassword)
-        );
+        $this->assignHashedPassword($user, $plainPassword);
 
         $this->entityManager->persist($user);
         $this->entityManager->flush();
@@ -26,15 +24,14 @@ class UserManager
 
     public function changePassword(User $user, string $plainPassword): void
     {
-        $user->setPassword(
-            $this->hashPassword($user, $plainPassword)
-        );
+        $this->assignHashedPassword($user, $plainPassword);
 
         $this->entityManager->flush();
     }
 
-    private function hashPassword(User $user, string $plainPassword): string
-    {
-        return $this->userPasswordHasher->hashPassword($user, $plainPassword);
+    private function assignHashedPassword(User $user, string $plainPassword): void {
+        $user->setPassword(
+            $this->userPasswordHasher->hashPassword($user, $plainPassword)
+        );
     }
 }
