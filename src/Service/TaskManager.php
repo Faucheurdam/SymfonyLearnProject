@@ -5,7 +5,6 @@ namespace App\Service;
 use App\Entity\Task;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
-use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 class TaskManager
 {
@@ -38,12 +37,5 @@ class TaskManager
     {
         $this->entityManager->remove($task);
         $this->entityManager->flush();
-    }
-
-    public function denyAccessUnlessOwner(Task $task, User $user): void
-    {
-        if ($task->getOwner()?->getId() !== $user->getId()) {
-            throw new AccessDeniedHttpException('Vous ne pouvez pas accéder à cette tâche.');
-        }
     }
 }

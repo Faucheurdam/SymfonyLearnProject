@@ -7,21 +7,19 @@ use App\Entity\User;
 use App\Form\TaskType;
 use App\Repository\TaskRepository;
 use App\Service\TaskManager;
+use App\Security\Voter\TaskVoter;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\CurrentUser;
 
 final class TaskController extends AbstractController
 {
     #[Route('/tasks', name: 'app_task_index', methods: ['GET'])]
-    public function index(Request $request, TaskRepository $taskRepository): Response
+    public function index(Request $request, TaskRepository $taskRepository, #[CurrentUser] User $user): Response
     {
-        $user = $this->getUser();
-
-        if (!$user instanceof User) {
-            throw $this->createAccessDeniedException();
-        }
+        $this->denyAccessUnlessGranted(TaskVoter::LIST);
 
         $status = $request->query->get('status');
         $search = $request->query->get('search');
@@ -41,16 +39,12 @@ final class TaskController extends AbstractController
         ]);
     }
 
-    #[Route('/tasks/new', name: 'app_task_new')]
-    public function new(Request $request, TaskManager $taskManager): Response
+    #[Route('/tasks/new', name: 'app_task_new', methods: ['GET', 'POST'])]
+    public function new(Request $request, TaskManager $taskManager, #[CurrentUser] User $user): Response
     {
-        $user = $this->getUser();
-
-        if (!$user instanceof User) {
-            throw $this->createAccessDeniedException();
-        }
-
         $task = new Task();
+
+        $this->denyAccessUnlessGranted(TaskVoter::CREATE);
 
         $form = $this->createForm(TaskType::class, $task);
         $form->handleRequest($request);
@@ -69,21 +63,15 @@ final class TaskController extends AbstractController
     }
 
     #[Route('/tasks/{id}', name: 'app_task_show', requirements: ['id' => '\d+'], methods: ['GET'])]
-    public function show(int $id, TaskRepository $taskRepository, TaskManager $taskManager): Response
+    public function show(int $id, TaskRepository $taskRepository): Response
     {
-        $user = $this->getUser();
-
-        if (!$user instanceof User) {
-            throw $this->createAccessDeniedException();
-        }
-
         $task = $taskRepository->find($id);
 
         if (!$task) {
             throw $this->createNotFoundException('Tâche introuvable.');
         }
 
-        $taskManager->denyAccessUnlessOwner($task, $user);
+        $this->denyAccessUnlessGranted(TaskVoter::VIEW, $task);
 
         return $this->render('task/show.html.twig', [
             'task' => $task,
@@ -93,19 +81,13 @@ final class TaskController extends AbstractController
     #[Route('/tasks/{id}/edit', name: 'app_task_edit', requirements: ['id' => '\d+'], methods: ['GET', 'POST'])]
     public function edit(int $id, Request $request, TaskRepository $taskRepository, TaskManager $taskManager): Response
     {
-        $user = $this->getUser();
-
-        if (!$user instanceof User) {
-            throw $this->createAccessDeniedException();
-        }
-
         $task = $taskRepository->find($id);
 
         if (!$task) {
             throw $this->createNotFoundException('Tâche introuvable.');
         }
 
-        $taskManager->denyAccessUnlessOwner($task, $user);
+        $this->denyAccessUnlessGranted(TaskVoter::EDIT, $task);
 
         $form = $this->createForm(TaskType::class, $task);
         $form->handleRequest($request);
@@ -127,19 +109,13 @@ final class TaskController extends AbstractController
     #[Route('/tasks/{id}/toggle', name: 'app_task_toggle', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function toggle(int $id, Request $request, TaskRepository $taskRepository, TaskManager $taskManager): Response
     {
-        $user = $this->getUser();
-
-        if (!$user instanceof User) {
-            throw $this->createAccessDeniedException();
-        }
-
         $task = $taskRepository->find($id);
 
         if (!$task) {
             throw $this->createNotFoundException('Tâche introuvable.');
         }
 
-        $taskManager->denyAccessUnlessOwner($task, $user);
+        $this->denyAccessUnlessGranted(TaskVoter::TOGGLE, $task);
 
         if (!$this->isCsrfTokenValid('toggle_task_'.$task->getId(), (string) $request->request->get('_token'))) {
             throw $this->createAccessDeniedException('Jeton CSRF invalide.');
@@ -155,19 +131,13 @@ final class TaskController extends AbstractController
     #[Route('/tasks/{id}', name: 'app_task_delete', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function delete(int $id, Request $request, TaskRepository $taskRepository, TaskManager $taskManager): Response
     {
-        $user = $this->getUser();
-
-        if (!$user instanceof User) {
-            throw $this->createAccessDeniedException();
-        }
-
         $task = $taskRepository->find($id);
 
         if (!$task) {
             throw $this->createNotFoundException('Tâche introuvable.');
         }
 
-        $taskManager->denyAccessUnlessOwner($task, $user);
+        $this->denyAccessUnlessGranted(TaskVoter::DELETE, $task);
 
         if (!$this->isCsrfTokenValid('delete_task_'.$task->getId(), (string) $request->request->get('_token'))) {
             throw $this->createAccessDeniedException('Jeton CSRF invalide.');
