@@ -217,12 +217,12 @@ final class TaskRepositoryTest extends KernelTestCase
             $task2 = new Task();
             $task2->setTitle('Apprendre Doctrine');
             $task2->setOwner($user1);
-            $task1->setCreatedAt(new \DateTimeImmutable('2026-12-12 10:00:00'));
+            $task2->setCreatedAt(new \DateTimeImmutable('2026-12-12 10:00:00'));
 
             $task3 = new Task();
             $task3->setTitle('Apprendre PHPUnit');
             $task3->setOwner($user1);
-            $task1->setCreatedAt(new \DateTimeImmutable('2026-12-11 10:00:00'));
+            $task3->setCreatedAt(new \DateTimeImmutable('2026-12-11 10:00:00'));
 
             $entityManager->persist($user1);
             $entityManager->persist($task1);

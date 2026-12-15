@@ -64,7 +64,7 @@ final class TaskControllerTest extends WebTestCase
         }
     }
 
-    public function testOtherUserCanViewTask(): void
+    public function testOtherUserCannotViewTask(): void
     {
         // Arrange
         $client = static::createClient();
@@ -131,7 +131,7 @@ final class TaskControllerTest extends WebTestCase
     }
 
 
-    public function testOtherUserCanEditTask(): void
+    public function testOtherUserCannotEditTask(): void
     {
         // Arrange
         $client = static::createClient();
@@ -197,7 +197,7 @@ final class TaskControllerTest extends WebTestCase
         }
     }
 
-    public function testUserCanViewUnexistingTask(): void
+    public function testUserCannotViewNonExistingTask(): void
     {
         // Arrange
         $client = static::createClient();
@@ -245,6 +245,10 @@ final class TaskControllerTest extends WebTestCase
     {
         // Arrange
         $client = static::createClient();
+        
+        $repository = static::getContainer()->get(
+            TaskRepository::class
+        );
 
         $entityManager = static::getContainer()->get(
             EntityManagerInterface::class
@@ -285,6 +289,11 @@ final class TaskControllerTest extends WebTestCase
 
             // Assert
             self::assertResponseStatusCodeSame(403);
+
+            $task = $repository->find($taskId);
+
+            self::assertNotNull($task);
+            self::assertFalse($task->isDone());
         } finally {
             // Nettoyage ciblé des données de ce test.
             $connection->delete('task', [
@@ -297,13 +306,17 @@ final class TaskControllerTest extends WebTestCase
         }
     }
 
-    public function testToggleTaskWithNotValidCsrfToken(): void
+    public function testToggleTaskWithInvalidCsrfToken(): void
     {
         // Arrange
         $client = static::createClient();
 
         $entityManager = static::getContainer()->get(
             EntityManagerInterface::class
+        );
+        
+        $repository = static::getContainer()->get(
+            TaskRepository::class
         );
 
         $connection = $entityManager->getConnection();
@@ -344,6 +357,11 @@ final class TaskControllerTest extends WebTestCase
 
             // Assert
             self::assertResponseStatusCodeSame(403);
+
+            $task = $repository->find($taskId);
+
+            self::assertNotNull($task);
+            self::assertFalse($task->isDone());
         } finally {
             // Nettoyage ciblé des données de ce test.
             $connection->delete('task', [
@@ -363,10 +381,6 @@ final class TaskControllerTest extends WebTestCase
 
         $entityManager = static::getContainer()->get(
             EntityManagerInterface::class
-        );
-
-        $repository = static::getContainer()->get(
-            TaskRepository::class
         );
 
         $connection = $entityManager->getConnection();
@@ -404,7 +418,7 @@ final class TaskControllerTest extends WebTestCase
             );
 
             // Assert
-            self::assertResponseRedirects();
+            self::assertResponseRedirects('/tasks');
 
             $client->followRedirect();
 
@@ -419,6 +433,10 @@ final class TaskControllerTest extends WebTestCase
             self::assertCount(
                 1,
                 $crawler->filter('.task-item')
+            );
+
+            $repository = static::getContainer()->get(
+                TaskRepository::class
             );
 
             $task = $repository->findOneBy([
@@ -441,17 +459,13 @@ final class TaskControllerTest extends WebTestCase
         }
     }
 
-    public function testUserCreateNotValidTask(): void
+    public function testUserCannotCreateInvalidTask(): void
     {
         // Arrange
         $client = static::createClient();
 
         $entityManager = static::getContainer()->get(
             EntityManagerInterface::class
-        );
-
-        $repository = static::getContainer()->get(
-            TaskRepository::class
         );
 
         $connection = $entityManager->getConnection();
@@ -502,12 +516,10 @@ final class TaskControllerTest extends WebTestCase
                 TaskRepository::class
             );
 
-            $task = $repository->findOneBy([
-                'title' => 'AB',
-                'owner' => $userId,
-            ]);
-
-            self::assertNull($task);
+            self::assertSame(
+                0,
+                $repository->count(['owner' => $userId])
+            );
         } finally {
             // Nettoyage ciblé des données de ce test.
             $connection->delete('task', [
