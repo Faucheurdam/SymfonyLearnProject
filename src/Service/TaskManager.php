@@ -5,11 +5,16 @@ namespace App\Service;
 use App\Entity\Task;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use App\Event\TaskCreatedEvent;
+use App\Event\TaskCompletedEvent;
+use App\Event\TaskReopenedEvent;
 
 class TaskManager
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
+        private readonly EventDispatcherInterface $eventDispatcher,
     ) {
     }
 
@@ -19,6 +24,10 @@ class TaskManager
 
         $this->entityManager->persist($task);
         $this->entityManager->flush();
+
+        $this->eventDispatcher->dispatch(
+            new TaskCreatedEvent($task)
+        );
     }
 
     public function updateTask(): void
@@ -31,6 +40,16 @@ class TaskManager
         $task->setIsDone(!$task->isDone());
 
         $this->entityManager->flush();
+
+        if ($task->isDone()) {
+            $this->eventDispatcher->dispatch(
+                new TaskCompletedEvent($task)
+            );
+        } else {
+            $this->eventDispatcher->dispatch(
+                new TaskReopenedEvent($task)
+            );
+        }
     }
 
     public function deleteTask(Task $task): void

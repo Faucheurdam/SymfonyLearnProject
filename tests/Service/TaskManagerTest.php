@@ -8,6 +8,10 @@ use App\Service\TaskManager;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
+use App\Event\TaskCreatedEvent;
+use App\Event\TaskCompletedEvent;
+use App\Event\TaskReopenedEvent;
 
 final class TaskManagerTest extends TestCase
 {
@@ -16,6 +20,10 @@ final class TaskManagerTest extends TestCase
         // Arrange
         $entityManager = $this->createMock(
             EntityManagerInterface::class
+        );
+
+        $eventDispatcher = $this->createMock(
+            EventDispatcherInterface::class
         );
 
         $task = new Task();
@@ -30,7 +38,17 @@ final class TaskManagerTest extends TestCase
             ->expects($this->once())
             ->method('flush');
 
-        $taskManager = new TaskManager($entityManager);
+        $eventDispatcher
+            ->expects($this->once())
+            ->method('dispatch')
+            ->with($this->callback(
+                static fn (object $event): bool =>
+                    $event instanceof TaskCreatedEvent
+                    && $event->getTask() === $task
+            ))
+            ->willReturnArgument(0);
+
+        $taskManager = new TaskManager($entityManager, $eventDispatcher);
 
         // Act
         $taskManager->createTask($task, $user);
@@ -46,11 +64,19 @@ final class TaskManagerTest extends TestCase
             EntityManagerInterface::class
         );
 
+        $eventDispatcher = $this->createMock(
+            EventDispatcherInterface::class
+        );
+
         $entityManager
             ->expects($this->once())
             ->method('flush');
 
-        $taskManager = new TaskManager($entityManager);
+        $eventDispatcher
+            ->expects($this->never())
+            ->method('dispatch');
+
+        $taskManager = new TaskManager($entityManager, $eventDispatcher);
 
         // Act
         $taskManager->updateTask();
@@ -59,20 +85,35 @@ final class TaskManagerTest extends TestCase
     }
 
     #[DataProvider('statusProvider')]
-    public function testToggleTaskStatus(bool $initialStatus, bool $expectedStatus): void
+    public function testToggleTaskStatus(bool $initialStatus, bool $expectedStatus, string $expectedEventClass): void
     {
         // Arrange
         $entityManager = $this->createMock(
             EntityManagerInterface::class
         );
 
+        $eventDispatcher = $this->createMock(
+            EventDispatcherInterface::class
+        );
+
+        $task = new Task();
+
         $entityManager
             ->expects($this->once())
             ->method('flush');
 
-        $taskManager = new TaskManager($entityManager);
+        $eventDispatcher
+            ->expects($this->once())
+            ->method('dispatch')
+            ->with($this->callback(
+                static fn (object $event): bool =>
+                    $event instanceof $expectedEventClass
+                    && $event->getTask() === $task
+            ))
+            ->willReturnArgument(0);
 
-        $task = new Task();
+        $taskManager = new TaskManager($entityManager, $eventDispatcher);
+
         $task->setIsDone($initialStatus);
 
         // Act
@@ -89,6 +130,10 @@ final class TaskManagerTest extends TestCase
             EntityManagerInterface::class
         );
 
+        $eventDispatcher = $this->createMock(
+            EventDispatcherInterface::class
+        );
+
         $task = new Task();
 
         $entityManager
@@ -100,7 +145,11 @@ final class TaskManagerTest extends TestCase
             ->expects($this->once())
             ->method('flush');
 
-        $taskManager = new TaskManager($entityManager);
+        $eventDispatcher
+            ->expects($this->never())
+            ->method('dispatch');
+
+        $taskManager = new TaskManager($entityManager, $eventDispatcher);
 
         // Act
         $taskManager->deleteTask($task);
@@ -110,7 +159,7 @@ final class TaskManagerTest extends TestCase
 
     public static function statusProvider(): iterable
     {
-        yield 'terminer une tâche' => [false, true];
-        yield 'rouvrir une tâche' => [true, false];
+        yield 'terminer une tâche' => [false, true, TaskCompletedEvent::class];
+        yield 'rouvrir une tâche' => [true, false, TaskReopenedEvent::class];
     }
 }
