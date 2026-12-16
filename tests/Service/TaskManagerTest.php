@@ -160,6 +160,6 @@ final class TaskManagerTest extends TestCase
     public static function statusProvider(): iterable
     {
         yield 'terminer une tâche' => [false, true, TaskCompletedEvent::class];
-        yield 'rouvrir une tâche' => [true, false, TaskReopenedEvent::class];
+        yield 'réouvrir une tâche' => [true, false, TaskReopenedEvent::class];
     }
 }
