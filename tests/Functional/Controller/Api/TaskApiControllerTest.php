@@ -123,23 +123,23 @@ final class TaskApiControllerTest extends WebTestCase
 
         $connection->beginTransaction();
 
-        $user = new User();
-        $user->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user->setPassword('unused_test_hash');
-
-        $task = new Task();
-        $task->setTitle('Ma tâche de test');
-        $task->setOwner($user);
-
-        $entityManager->persist($user);
-        $entityManager->persist($task);
-        $entityManager->flush();
-
-        $taskId = $task->getId();
-
         try {
+            $user = new User();
+            $user->setEmail(
+                'owner-'.bin2hex(random_bytes(6)).'@example.test'
+            );
+            $user->setPassword('unused_test_hash');
+
+            $task = new Task();
+            $task->setTitle('Ma tâche de test');
+            $task->setOwner($user);
+
+            $entityManager->persist($user);
+            $entityManager->persist($task);
+            $entityManager->flush();
+
+            $taskId = $task->getId();
+
             $client->loginUser($user);
 
             // Act
@@ -230,11 +230,7 @@ final class TaskApiControllerTest extends WebTestCase
                 JSON_THROW_ON_ERROR
             );
 
-            self::assertCount(0, $data);
-            self::assertEqualsCanonicalizing(
-                [],
-                array_keys($data)
-            );
+            self::assertSame([], $data);
         } finally {
             $connection->rollBack();
             $entityManager->clear();
@@ -259,30 +255,30 @@ final class TaskApiControllerTest extends WebTestCase
 
         $connection->beginTransaction();
 
-        $user1 = new User();
-        $user1->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user1->setPassword('unused_test_hash');
-        
-        $user2 = new User();
-        $user2->setEmail(
-            'other-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user2->setPassword('unused_test_hash');
-
-        $task = new Task();
-        $task->setTitle('Ma tâche de test');
-        $task->setOwner($user1);
-
-        $entityManager->persist($user1);
-        $entityManager->persist($user2);
-        $entityManager->persist($task);
-        $entityManager->flush();
-
-        $taskId = $task->getId();
-
         try {
+            $user1 = new User();
+            $user1->setEmail(
+                'owner-'.bin2hex(random_bytes(6)).'@example.test'
+            );
+            $user1->setPassword('unused_test_hash');
+            
+            $user2 = new User();
+            $user2->setEmail(
+                'other-'.bin2hex(random_bytes(6)).'@example.test'
+            );
+            $user2->setPassword('unused_test_hash');
+
+            $task = new Task();
+            $task->setTitle('Ma tâche de test');
+            $task->setOwner($user1);
+
+            $entityManager->persist($user1);
+            $entityManager->persist($user2);
+            $entityManager->persist($task);
+            $entityManager->flush();
+
+            $taskId = $task->getId();
+
             $client->loginUser($user2);
 
             // Act
@@ -315,16 +311,16 @@ final class TaskApiControllerTest extends WebTestCase
 
         $connection->beginTransaction();
 
-        $user = new User();
-        $user->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user->setPassword('unused_test_hash');
-
-        $entityManager->persist($user);
-        $entityManager->flush();
-
         try {
+            $user = new User();
+            $user->setEmail(
+                'owner-'.bin2hex(random_bytes(6)).'@example.test'
+            );
+            $user->setPassword('unused_test_hash');
+
+            $entityManager->persist($user);
+            $entityManager->flush();
+
             $client->loginUser($user);
 
             // Act
