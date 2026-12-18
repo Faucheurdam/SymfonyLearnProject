@@ -6,6 +6,8 @@ use App\Repository\TaskRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Serializer\Attribute\SerializedName;
 
 #[ORM\Entity(repositoryClass: TaskRepository::class)]
 class Task
@@ -13,6 +15,7 @@ class Task
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
+    #[Groups(['task:read'])]
     private ?int $id = null;
 
     #[ORM\Column(length: 255)]
@@ -23,6 +26,7 @@ class Task
         minMessage: 'Le titre doit contenir au moins {{ limit }} caractères.',
         maxMessage: 'Le titre ne doit pas dépasser {{ limit }} caractères.'
     )]
+    #[Groups(['task:read'])]
     private ?string $title = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -30,12 +34,14 @@ class Task
         max: 2000,
         maxMessage: 'La description ne doit pas dépasser {{ limit }} caractères.'
     )]
+    #[Groups(['task:read'])]
     private ?string $description = null;
 
     #[ORM\Column]
     private ?bool $isDone = null;
 
     #[ORM\Column]
+    #[Groups(['task:read'])]
     private ?\DateTimeImmutable $createdAt = null;
 
     #[ORM\ManyToOne]
@@ -77,6 +83,8 @@ class Task
         return $this;
     }
 
+    #[Groups(['task:read'])]
+    #[SerializedName('done')]
     public function isDone(): ?bool
     {
         return $this->isDone;
