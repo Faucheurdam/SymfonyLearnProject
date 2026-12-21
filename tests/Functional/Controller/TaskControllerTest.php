@@ -7,14 +7,89 @@ use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use App\Repository\TaskRepository;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Doctrine\DBAL\Connection;
 
 final class TaskControllerTest extends WebTestCase
 {
-    public function testOwnerCanViewTask(): void
-    {
-        // Arrange
-        $client = static::createClient();
+    private KernelBrowser $client;
+    private TaskRepository $repository;
+    private EntityManagerInterface $entityManager;
+    private Connection $connection;
+    private ?int $userIdToClean = null;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->client = static::createClient();
+
+        $this->repository = static::getContainer()->get(
+            TaskRepository::class
+        );
+
+        $this->entityManager = static::getContainer()->get(
+            EntityManagerInterface::class
+        );
+
+        $this->connection = $this->entityManager->getConnection();
+
+        // Sécurité : vérifier la base avant toute écriture.
+        self::assertSame(
+            'symfony_learn_test',
+            $this->connection->fetchOne('SELECT DATABASE()')
+        );
+    }
+
+    protected function tearDown(): void
+    {
+        try {
+            if (
+                isset($this->connection)
+                && $this->connection->isTransactionActive()
+            ) {
+                $this->connection->rollBack();
+            }
+
+            if ($this->userIdToClean !== null) {
+                $this->cleanUserData($this->userIdToClean);
+            }
+
+            if (isset($this->entityManager)) {
+                $this->entityManager->clear();
+            }
+        } finally {
+            parent::tearDown();
+        }
+    }
+
+    // Fonctions internes
+
+    private function createUser(): User
+    {
+        $user = new User();
+        $user->setEmail('user'.bin2hex(random_bytes(6)).'@example.test');
+        $user->setPassword('user_test_hash');
+
+        $this->entityManager->persist($user);
+
+        return $user;
+    }
+
+    private function createTask(User $owner, string $title, bool $isDone = false): Task
+    {
+        $task = new Task();
+        $task->setTitle($title);
+        $task->setOwner($owner);
+        $task->setIsDone($isDone);
+
+        $this->entityManager->persist($task);
+
+        return $task;
+    }
+
+    private function cleanUserData(int $userId): void
+    {
         $entityManager = static::getContainer()->get(
             EntityManagerInterface::class
         );
@@ -26,509 +101,263 @@ final class TaskControllerTest extends WebTestCase
             $connection->fetchOne('SELECT DATABASE()')
         );
 
-        $user = new User();
-        $user->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user->setPassword('unused_test_hash');
+        $connection->delete('task', [
+            'owner_id' => $userId,
+        ]);
 
-        $task = new Task();
-        $task->setTitle('Ma tâche de test');
-        $task->setOwner($user);
+        $connection->delete('app_user', [
+            'id' => $userId,
+        ]);
+    }
 
-        $entityManager->persist($user);
-        $entityManager->persist($task);
-        $entityManager->flush();
+    // Tests
 
-        $userId = $user->getId();
+    public function testOwnerCanViewTask(): void
+    {
+        // Arrange
+        $this->connection->beginTransaction();
+
+        $user = $this->createUser();
+        $task = $this->createTask($user, 'Ma tâche de test');
+
+        $this->entityManager->flush();
+
         $taskId = $task->getId();
 
-        try {
-            $client->loginUser($user);
+        $this->client->loginUser($user);
 
-            // Act
-            $client->request('GET', '/tasks/'.$taskId);
+        // Act
+        $this->client->request('GET', '/tasks/'.$taskId);
 
-            // Assert
-            self::assertResponseStatusCodeSame(200);
-
-        } finally {
-            // Nettoyage ciblé des données de ce test.
-            $connection->delete('task', [
-                'id' => $taskId,
-            ]);
-
-            $connection->delete('app_user', [
-                'id' => $userId,
-            ]);
-        }
+        // Assert
+        self::assertResponseStatusCodeSame(200);
     }
 
     public function testOtherUserCannotViewTask(): void
     {
         // Arrange
-        $client = static::createClient();
+        $this->connection->beginTransaction();
 
-        $entityManager = static::getContainer()->get(
-            EntityManagerInterface::class
-        );
+        $user1 = $this->createUser();
+        $user2 = $this->createUser();
+        $task = $this->createTask($user1, 'Ma tâche de test');
 
-        $connection = $entityManager->getConnection();
+        $this->entityManager->flush();
 
-        self::assertSame(
-            'symfony_learn_test',
-            $connection->fetchOne('SELECT DATABASE()')
-        );
-
-        $user1 = new User();
-        $user1->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user1->setPassword('unused_test_hash');
-        
-        $user2 = new User();
-        $user2->setEmail(
-            'other-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user2->setPassword('unused_test_hash');
-
-        $task = new Task();
-        $task->setTitle('Ma tâche de test');
-        $task->setOwner($user1);
-
-        $entityManager->persist($user1);
-        $entityManager->persist($user2);
-        $entityManager->persist($task);
-        $entityManager->flush();
-
-        $user1Id = $user1->getId();
-        $user2Id = $user2->getId();
         $taskId = $task->getId();
 
-        try {
-            $client->loginUser($user2);
+        $this->client->loginUser($user2);
 
-            // Act
-            $client->request('GET', '/tasks/'.$taskId);
+        // Act
+        $this->client->request('GET', '/tasks/'.$taskId);
 
-            // Assert
-            self::assertResponseStatusCodeSame(403);
-
-        } finally {
-            // Nettoyage ciblé des données de ce test.
-            $connection->delete('task', [
-                'id' => $taskId,
-            ]);
-
-            $connection->delete('app_user', [
-                'id' => $user1Id,
-            ]);
-            
-            $connection->delete('app_user', [
-                'id' => $user2Id,
-            ]);
-        }
+        // Assert
+        self::assertResponseStatusCodeSame(403);
     }
 
 
     public function testOtherUserCannotEditTask(): void
     {
         // Arrange
-        $client = static::createClient();
+        $this->connection->beginTransaction();
 
-        $entityManager = static::getContainer()->get(
-            EntityManagerInterface::class
-        );
+        $user1 = $this->createUser();
+        $user2 = $this->createUser();
+        $task = $this->createTask($user1, 'Ma tâche de test');
 
-        $connection = $entityManager->getConnection();
+        $this->entityManager->flush();
 
-        self::assertSame(
-            'symfony_learn_test',
-            $connection->fetchOne('SELECT DATABASE()')
-        );
-
-        $user1 = new User();
-        $user1->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user1->setPassword('unused_test_hash');
-        
-        $user2 = new User();
-        $user2->setEmail(
-            'other-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user2->setPassword('unused_test_hash');
-
-        $task = new Task();
-        $task->setTitle('Ma tâche de test');
-        $task->setOwner($user1);
-
-        $entityManager->persist($user1);
-        $entityManager->persist($user2);
-        $entityManager->persist($task);
-        $entityManager->flush();
-
-        $user1Id = $user1->getId();
-        $user2Id = $user2->getId();
         $taskId = $task->getId();
 
-        try {
-            $client->loginUser($user2);
+        $this->client->loginUser($user2);
 
-            // Act
-            $client->request('GET', '/tasks/'.$taskId.'/edit');
+        // Act
+        $this->client->request('GET', '/tasks/'.$taskId.'/edit');
 
-            // Assert
-            self::assertResponseStatusCodeSame(403);
-
-        } finally {
-            // Nettoyage ciblé des données de ce test.
-            $connection->delete('task', [
-                'id' => $taskId,
-            ]);
-
-            $connection->delete('app_user', [
-                'id' => $user1Id,
-            ]);
-            
-            $connection->delete('app_user', [
-                'id' => $user2Id,
-            ]);
-        }
+        // Assert
+        self::assertResponseStatusCodeSame(403);
     }
 
     public function testUserCannotViewNonExistingTask(): void
     {
         // Arrange
-        $client = static::createClient();
+        $this->connection->beginTransaction();
 
-        $entityManager = static::getContainer()->get(
-            EntityManagerInterface::class
-        );
+        $user = $this->createUser();
 
-        $connection = $entityManager->getConnection();
+        $this->entityManager->flush();
 
-        self::assertSame(
-            'symfony_learn_test',
-            $connection->fetchOne('SELECT DATABASE()')
-        );
 
-        $user = new User();
-        $user->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user->setPassword('unused_test_hash');
+        $this->client->loginUser($user);
 
-        $entityManager->persist($user);
-        $entityManager->flush();
+        // Act
+        $this->client->request('GET', '/tasks/0');
 
-        $userId = $user->getId();
-
-        try {
-            $client->loginUser($user);
-
-            // Act
-            $client->request('GET', '/tasks/0');
-
-            // Assert
-            self::assertResponseStatusCodeSame(404);
-
-        } finally {
-            // Nettoyage ciblé des données de ce test.
-            $connection->delete('app_user', [
-                'id' => $userId,
-            ]);
-        }
+        // Assert
+        self::assertResponseStatusCodeSame(404);
     }
 
     public function testToggleTaskWithoutCsrfToken(): void
     {
         // Arrange
-        $client = static::createClient();
-        
-        $repository = static::getContainer()->get(
-            TaskRepository::class
-        );
+        $this->connection->beginTransaction();
 
-        $entityManager = static::getContainer()->get(
-            EntityManagerInterface::class
-        );
+        $user = $this->createUser();
+        $task = $this->createTask($user, 'Ma tâche de test');
 
-        $connection = $entityManager->getConnection();
+        $this->entityManager->flush();
 
-        self::assertSame(
-            'symfony_learn_test',
-            $connection->fetchOne('SELECT DATABASE()')
-        );
-
-        $user = new User();
-        $user->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user->setPassword('unused_test_hash');
-
-        $task = new Task();
-        $task->setTitle('Ma tâche de test');
-        $task->setOwner($user);
-
-        $entityManager->persist($user);
-        $entityManager->persist($task);
-        $entityManager->flush();
-
-        $userId = $user->getId();
         $taskId = $task->getId();
 
-        try {
-            $client->loginUser($user);
+        $this->client->loginUser($user);
 
-            // Act
-            $client->request(
-                'POST',
-                '/tasks/'.$taskId.'/toggle'
-            );
+        // Act
+        $this->client->request(
+            'POST',
+            '/tasks/'.$taskId.'/toggle'
+        );
 
-            // Assert
-            self::assertResponseStatusCodeSame(403);
+        // Assert
+        self::assertResponseStatusCodeSame(403);
 
-            $task = $repository->find($taskId);
+        $task = $this->repository->find($taskId);
 
-            self::assertNotNull($task);
-            self::assertFalse($task->isDone());
-        } finally {
-            // Nettoyage ciblé des données de ce test.
-            $connection->delete('task', [
-                'id' => $taskId,
-            ]);
-
-            $connection->delete('app_user', [
-                'id' => $userId,
-            ]);
-        }
+        self::assertNotNull($task);
+        self::assertFalse($task->isDone());
     }
 
     public function testToggleTaskWithInvalidCsrfToken(): void
     {
         // Arrange
-        $client = static::createClient();
+        $this->connection->beginTransaction();
 
-        $entityManager = static::getContainer()->get(
-            EntityManagerInterface::class
-        );
-        
-        $repository = static::getContainer()->get(
-            TaskRepository::class
-        );
+        $user = $this->createUser();
+        $task = $this->createTask($user, 'Ma tâche de test');
 
-        $connection = $entityManager->getConnection();
+        $this->entityManager->flush();
 
-        self::assertSame(
-            'symfony_learn_test',
-            $connection->fetchOne('SELECT DATABASE()')
-        );
-
-        $user = new User();
-        $user->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user->setPassword('unused_test_hash');
-
-        $task = new Task();
-        $task->setTitle('Ma tâche de test');
-        $task->setOwner($user);
-
-        $entityManager->persist($user);
-        $entityManager->persist($task);
-        $entityManager->flush();
-
-        $userId = $user->getId();
         $taskId = $task->getId();
 
-        try {
-            $client->loginUser($user);
+        $this->client->loginUser($user);
 
-            // Act
-            $client->request(
-                'POST',
-                '/tasks/'.$taskId.'/toggle',
-                [
-                    '_token' => 'invalid_token',
-                ]
-            );
+        // Act
+        $this->client->request(
+            'POST',
+            '/tasks/'.$taskId.'/toggle',
+            [
+                '_token' => 'invalid_token',
+            ]
+        );
 
-            // Assert
-            self::assertResponseStatusCodeSame(403);
+        // Assert
+        self::assertResponseStatusCodeSame(403);
 
-            $task = $repository->find($taskId);
+        $task = $this->repository->find($taskId);
 
-            self::assertNotNull($task);
-            self::assertFalse($task->isDone());
-        } finally {
-            // Nettoyage ciblé des données de ce test.
-            $connection->delete('task', [
-                'id' => $taskId,
-            ]);
-
-            $connection->delete('app_user', [
-                'id' => $userId,
-            ]);
-        }
+        self::assertNotNull($task);
+        self::assertFalse($task->isDone());
     }
 
     public function testUserCanCreateTask(): void
     {
         // Arrange
-        $client = static::createClient();
+        $user = $this->createUser();
 
-        $entityManager = static::getContainer()->get(
-            EntityManagerInterface::class
-        );
-
-        $connection = $entityManager->getConnection();
-
-        self::assertSame(
-            'symfony_learn_test',
-            $connection->fetchOne('SELECT DATABASE()')
-        );
-
-        $user = new User();
-        $user->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user->setPassword('unused_test_hash');
-
-        $entityManager->persist($user);
-        $entityManager->flush();
+        $this->entityManager->flush();
 
         $userId = $user->getId();
 
-        try {
-            $client->loginUser($user);
+        $this->userIdToClean = $userId;
 
-            // Act
-            $client->request('GET', '/tasks/new');
+        $this->client->loginUser($user);
 
-            $client->submitForm(
-                'Créer', 
-                [
-                    'task[title]' => 'Nouvelle tâche de test',
-                    'task[description]' => 'Créée depuis PHPUnit',
-                ],
-                'POST',
-                ['HTTP_ORIGIN' => 'http://localhost',]
-            );
+        // Act
+        $this->client->request('GET', '/tasks/new');
 
-            // Assert
-            self::assertResponseRedirects('/tasks');
+        $this->client->submitForm(
+            'Créer', 
+            [
+                'task[title]' => 'Nouvelle tâche de test',
+                'task[description]' => 'Créée depuis PHPUnit',
+            ],
+            'POST',
+            ['HTTP_ORIGIN' => 'http://localhost',]
+        );
 
-            $client->followRedirect();
+        // Assert
+        self::assertResponseRedirects('/tasks');
 
-            self::assertResponseIsSuccessful();
-            self::assertSelectorTextContains(
-                '.flash-success',
-                'La tâche a bien été créée.'
-            );
+        $this->client->followRedirect();
 
-            $crawler = $client->request('GET', '/tasks');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains(
+            '.flash-success',
+            'La tâche a bien été créée.'
+        );
 
-            self::assertCount(
-                1,
-                $crawler->filter('.task-item')
-            );
+        $crawler = $this->client->request('GET', '/tasks');
 
-            $repository = static::getContainer()->get(
-                TaskRepository::class
-            );
+        self::assertCount(
+            1,
+            $crawler->filter('.task-item')
+        );
 
-            $task = $repository->findOneBy([
-                'title' => 'Nouvelle tâche de test',
-                'owner' => $userId,
-            ]);
+        $repository = static::getContainer()->get(
+            TaskRepository::class
+        );
 
-            self::assertNotNull($task);
-            self::assertSame($userId, $task->getOwner()?->getId());
+        $task = $repository->findOneBy([
+            'title' => 'Nouvelle tâche de test',
+            'owner' => $userId,
+        ]);
 
-        } finally {
-            // Nettoyage ciblé des données de ce test.
-            $connection->delete('task', [
-                'owner_id' => $userId,
-            ]);
-
-            $connection->delete('app_user', [
-                'id' => $userId,
-            ]);
-        }
+        self::assertNotNull($task);
+        self::assertSame($userId, $task->getOwner()?->getId());
     }
 
     public function testUserCannotCreateInvalidTask(): void
     {
         // Arrange
-        $client = static::createClient();
+        $user = $this->createUser();
 
-        $entityManager = static::getContainer()->get(
-            EntityManagerInterface::class
-        );
-
-        $connection = $entityManager->getConnection();
-
-        self::assertSame(
-            'symfony_learn_test',
-            $connection->fetchOne('SELECT DATABASE()')
-        );
-
-        $user = new User();
-        $user->setEmail(
-            'owner-'.bin2hex(random_bytes(6)).'@example.test'
-        );
-        $user->setPassword('unused_test_hash');
-
-        $entityManager->persist($user);
-        $entityManager->flush();
+        $this->entityManager->flush();
 
         $userId = $user->getId();
 
-        try {
-            $client->loginUser($user);
+        $this->userIdToClean = $userId;
 
-            // Act
-            $client->request('GET', '/tasks/new');
+        $this->client->loginUser($user);
 
-            $client->submitForm(
-                'Créer', 
-                [
-                    'task[title]' => 'AB',
-                    'task[description]' => 'Créée depuis PHPUnit',
-                ],
-                'POST',
-                ['HTTP_ORIGIN' => 'http://localhost',]
-            );
+        // Act
+        $this->client->request('GET', '/tasks/new');
 
-            // Assert
-            self::assertResponseStatusCodeSame(422);
+        $this->client->submitForm(
+            'Créer', 
+            [
+                'task[title]' => 'AB',
+                'task[description]' => 'Créée depuis PHPUnit',
+            ],
+            'POST',
+            ['HTTP_ORIGIN' => 'http://localhost',]
+        );
 
-            self::assertRouteSame('app_task_new');
+        // Assert
+        self::assertResponseStatusCodeSame(422);
 
-            self::assertSelectorTextContains(
-                'form',
-                'Le titre doit contenir au moins 3 caractères.'
-            );
+        self::assertRouteSame('app_task_new');
 
-            $repository = static::getContainer()->get(
-                TaskRepository::class
-            );
+        self::assertSelectorTextContains(
+            'form',
+            'Le titre doit contenir au moins 3 caractères.'
+        );
 
-            self::assertSame(
-                0,
-                $repository->count(['owner' => $userId])
-            );
-        } finally {
-            // Nettoyage ciblé des données de ce test.
-            $connection->delete('task', [
-                'owner_id' => $userId,
-            ]);
+        $repository = static::getContainer()->get(
+            TaskRepository::class
+        );
 
-            $connection->delete('app_user', [
-                'id' => $userId,
-            ]);
-        }
+        self::assertSame(
+            0,
+            $repository->count(['owner' => $userId])
+        );
     }
 }
