@@ -220,6 +220,8 @@ final class TaskControllerTest extends WebTestCase
         // Assert
         self::assertResponseStatusCodeSame(403);
 
+        $this->entityManager->clear();
+
         $task = $this->repository->find($taskId);
 
         self::assertNotNull($task);
@@ -251,6 +253,8 @@ final class TaskControllerTest extends WebTestCase
 
         // Assert
         self::assertResponseStatusCodeSame(403);
+
+        $this->entityManager->clear();
 
         $task = $this->repository->find($taskId);
 
@@ -287,15 +291,14 @@ final class TaskControllerTest extends WebTestCase
         // Assert
         self::assertResponseRedirects('/tasks');
 
-        $this->client->followRedirect();
+        $crawler = $this->client->followRedirect();
 
         self::assertResponseIsSuccessful();
+
         self::assertSelectorTextContains(
             '.flash-success',
             'La tâche a bien été créée.'
         );
-
-        $crawler = $this->client->request('GET', '/tasks');
 
         self::assertCount(
             1,

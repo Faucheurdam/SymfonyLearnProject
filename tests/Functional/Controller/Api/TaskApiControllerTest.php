@@ -198,9 +198,10 @@ final class TaskApiControllerTest extends WebTestCase
             'application/json'
         );
 
-        $data = $this->getJsonResponse();
-
-        self::assertSame([], $data);
+        self::assertSame(
+            '[]',
+            trim($this->client->getResponse()->getContent())
+        );
     }
 
     public function testUserCannotViewOtherUserTask(): void
